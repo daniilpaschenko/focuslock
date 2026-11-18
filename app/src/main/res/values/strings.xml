@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FocusLock</string>
+
+    <!-- Focus screen -->
+    <string name="focus_title">Focus</string>
+    <string name="focus_duration_label">Session duration</string>
+    <string name="focus_minutes_value">%1$d min</string>
+    <string name="focus_decrease_duration">Decrease duration</string>
+    <string name="focus_increase_duration">Increase duration</string>
+    <string name="focus_start">Start</string>
+    <string name="focus_preset_dialog_title">Choose preset</string>
+    <string name="focus_preset_dialog_empty">No presets yet</string>
+    <string name="focus_create_preset">Create preset</string>
+    <string name="focus_cancel">Cancel</string>
+
     <!-- Apps screen -->
     <string name="apps_title">Choose apps</string>
     <string name="apps_search_placeholder">Search for apps</string>

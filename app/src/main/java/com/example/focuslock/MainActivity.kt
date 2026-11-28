@@ -5,9 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.example.focuslock.feature.apps.AppsRoute
 import com.example.focuslock.feature.apps.AppsViewModel
 import com.example.focuslock.feature.focus.FocusRoute
@@ -29,11 +31,23 @@ class MainActivity : ComponentActivity() {
                 ) {
                     composable("focus") {
                         FocusRoute(
-                            onCreatePreset = { navController.navigate("apps") },
+                            onOpenPresetApps = { presetId ->
+                                navController.navigate("apps/presets/$presetId")
+                            },
                         )
                     }
 
-                    composable("apps") {
+                    composable(
+                        route = "apps/presets/{${AppsViewModel.ARG_PRESET_ID}}",
+                        arguments = listOf(
+                            navArgument(AppsViewModel.ARG_PRESET_ID) { type = NavType.StringType },
+                        ),
+                    ) {
+                        val viewModel: AppsViewModel = hiltViewModel()
+                        AppsRoute(viewModel = viewModel)
+                    }
+
+                    composable("apps/manual") {
                         val viewModel: AppsViewModel = hiltViewModel()
                         AppsRoute(viewModel = viewModel)
                     }

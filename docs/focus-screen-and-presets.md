@@ -156,7 +156,7 @@
 Предлагается использовать Compose Navigation с `FocusScreen` как стартовым экраном:
 
 - `focus` — главный экран (`FocusScreen`).
-- `apps/preset/{presetId}` — `AppsScreen` в контексте редактирования приложений пресета.
+- `apps/presets/{presetId}` — `AppsScreen` в контексте редактирования приложений пресета.
 - `apps/manual` (или эквивалентный маршрут) — `AppsScreen` в контексте глобальной ручной блокировки.
 
 `MainActivity` хостит `NavHost`, а не отображает `AppsRoute` напрямую.

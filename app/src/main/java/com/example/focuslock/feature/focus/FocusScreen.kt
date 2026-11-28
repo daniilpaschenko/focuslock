@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,15 +34,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.example.focuslock.R
+import kotlinx.coroutines.launch
 
 @Composable
 fun FocusRoute(
-    onCreatePreset: () -> Unit,
+    onOpenPresetApps: (presetId: String) -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: FocusViewModel = hiltViewModel(),
 ) {
     var selectedMinutes by rememberSaveable { mutableIntStateOf(DEFAULT_DURATION_MINUTES) }
     var showPresetDialog by rememberSaveable { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
 
     FocusScreen(
         selectedMinutes = selectedMinutes,
@@ -60,7 +65,10 @@ fun FocusRoute(
             onDismiss = { showPresetDialog = false },
             onCreatePreset = {
                 showPresetDialog = false
-                onCreatePreset()
+                coroutineScope.launch {
+                    val presetId = viewModel.createPreset(selectedMinutes)
+                    onOpenPresetApps(presetId)
+                }
             },
         )
     }

@@ -1,13 +1,17 @@
-package com.example.focuslock.feature.focus
+﻿package com.example.focuslock.feature.focus
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
@@ -18,15 +22,18 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,8 +42,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.focuslock.R
-import kotlinx.coroutines.launch
+import com.example.focuslock.domain.model.FocusPreset
 
 @Composable
 fun FocusRoute(
@@ -44,50 +52,54 @@ fun FocusRoute(
     modifier: Modifier = Modifier,
     viewModel: FocusViewModel = hiltViewModel(),
 ) {
-    var selectedMinutes by rememberSaveable { mutableIntStateOf(DEFAULT_DURATION_MINUTES) }
-    var showPresetDialog by rememberSaveable { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.snackbarMessages.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.navigateToPresetApps.collect { presetId ->
+            onOpenPresetApps(presetId)
+        }
+    }
 
     FocusScreen(
-        selectedMinutes = selectedMinutes,
-        onDecreaseDuration = {
-            selectedMinutes = (selectedMinutes - DURATION_STEP_MINUTES).coerceAtLeast(MIN_DURATION_MINUTES)
-        },
-        onIncreaseDuration = {
-            selectedMinutes = (selectedMinutes + DURATION_STEP_MINUTES).coerceAtMost(MAX_DURATION_MINUTES)
-        },
-        onStartClick = { showPresetDialog = true },
+        uiState = uiState,
+        snackbarHostState = snackbarHostState,
+        onDecreaseDuration = viewModel::onDecreaseDuration,
+        onIncreaseDuration = viewModel::onIncreaseDuration,
+        onPresetSelected = viewModel::onPresetSelected,
+        onCreatePreset = viewModel::createPreset,
+        onStartClick = viewModel::onStartClicked,
         modifier = modifier,
     )
-
-    if (showPresetDialog) {
-        PresetPickerDialog(
-            onDismiss = { showPresetDialog = false },
-            onCreatePreset = {
-                showPresetDialog = false
-                coroutineScope.launch {
-                    val presetId = viewModel.createPreset(selectedMinutes)
-                    onOpenPresetApps(presetId)
-                }
-            },
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FocusScreen(
-    selectedMinutes: Int,
+    uiState: FocusUiState,
+    snackbarHostState: SnackbarHostState,
     onDecreaseDuration: () -> Unit,
     onIncreaseDuration: () -> Unit,
+    onPresetSelected: (String) -> Unit,
+    onCreatePreset: (String) -> Unit,
     onStartClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showPresetDialog by rememberSaveable { mutableStateOf(false) }
+    var showCreatePresetDialog by rememberSaveable { mutableStateOf(false) }
+
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(title = { Text(text = stringResource(R.string.focus_title)) })
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -111,7 +123,7 @@ fun FocusScreen(
             ) {
                 IconButton(
                     onClick = onDecreaseDuration,
-                    enabled = selectedMinutes > MIN_DURATION_MINUTES,
+                    enabled = uiState.selectedMinutes > FocusUiState.MIN_DURATION_MINUTES,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Remove,
@@ -120,14 +132,14 @@ fun FocusScreen(
                 }
 
                 Text(
-                    text = stringResource(R.string.focus_minutes_value, selectedMinutes),
+                    text = stringResource(R.string.focus_minutes_value, uiState.selectedMinutes),
                     style = MaterialTheme.typography.displayMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
 
                 IconButton(
                     onClick = onIncreaseDuration,
-                    enabled = selectedMinutes < MAX_DURATION_MINUTES,
+                    enabled = uiState.selectedMinutes < FocusUiState.MAX_DURATION_MINUTES,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
@@ -136,10 +148,26 @@ fun FocusScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = uiState.selectedPreset?.let {
+                    stringResource(R.string.focus_selected_preset, it.name)
+                } ?: stringResource(R.string.focus_no_preset_selected),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             Spacer(modifier = Modifier.height(32.dp))
 
             FilledIconButton(
-                onClick = onStartClick,
+                onClick = {
+                    if (uiState.selectedPreset == null) {
+                        showPresetDialog = true
+                    } else {
+                        onStartClick()
+                    }
+                },
                 modifier = Modifier.size(72.dp),
             ) {
                 Icon(
@@ -148,24 +176,87 @@ fun FocusScreen(
                     modifier = Modifier.size(36.dp),
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            TextButton(onClick = { showPresetDialog = true }) {
+                Text(text = stringResource(R.string.focus_preset_dialog_title))
+            }
         }
+    }
+
+    if (showPresetDialog) {
+        PresetPickerDialog(
+            presets = uiState.presets,
+            selectedPresetId = uiState.selectedPresetId,
+            onPresetSelected = { presetId ->
+                onPresetSelected(presetId)
+                showPresetDialog = false
+            },
+            onCreatePreset = {
+                showPresetDialog = false
+                showCreatePresetDialog = true
+            },
+            onDismiss = { showPresetDialog = false },
+        )
+    }
+
+    if (showCreatePresetDialog) {
+        CreatePresetDialog(
+            onConfirm = { name ->
+                showCreatePresetDialog = false
+                onCreatePreset(name)
+            },
+            onDismiss = { showCreatePresetDialog = false },
+        )
     }
 }
 
 @Composable
 private fun PresetPickerDialog(
-    onDismiss: () -> Unit,
+    presets: List<FocusPreset>,
+    selectedPresetId: String?,
+    onPresetSelected: (String) -> Unit,
     onCreatePreset: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.focus_preset_dialog_title)) },
         text = {
-            Text(
-                text = stringResource(R.string.focus_preset_dialog_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (presets.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.focus_preset_dialog_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LazyColumn {
+                    items(presets, key = { it.id }) { preset ->
+                        val isSelected = preset.id == selectedPresetId
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPresetSelected(preset.id) }
+                                .padding(vertical = 12.dp),
+                        ) {
+                            Text(
+                                text = preset.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.focus_minutes_value,
+                                    preset.defaultDurationMinutes,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = onCreatePreset) {
@@ -180,7 +271,38 @@ private fun PresetPickerDialog(
     )
 }
 
-private const val DEFAULT_DURATION_MINUTES = 25
-private const val MIN_DURATION_MINUTES = 5
-private const val MAX_DURATION_MINUTES = 180
-private const val DURATION_STEP_MINUTES = 5
+@Composable
+private fun CreatePresetDialog(
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val trimmedName = name.trim()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.focus_create_preset_dialog_title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text(text = stringResource(R.string.focus_preset_name_label)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(trimmedName) },
+                enabled = trimmedName.isNotEmpty(),
+            ) {
+                Text(text = stringResource(R.string.focus_create))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.focus_cancel))
+            }
+        },
+    )
+}

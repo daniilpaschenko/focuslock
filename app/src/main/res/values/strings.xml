@@ -16,6 +16,8 @@
 
     <!-- Apps screen -->
     <string name="apps_title">Choose apps</string>
+    <string name="apps_title_preset">Preset apps</string>
+    <string name="apps_title_manual">Manual blocking</string>
     <string name="apps_search_placeholder">Search for apps</string>
     <string name="apps_search_icon_description">Search</string>
     <string name="apps_blocked_header">Blocked (%1$d)</string>

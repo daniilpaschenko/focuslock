@@ -44,9 +44,14 @@ fun AppsRoute(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val title = when (viewModel.mode) {
+        AppsMode.Manual -> stringResource(R.string.apps_title_manual)
+        is AppsMode.Preset -> stringResource(R.string.apps_title_preset)
+    }
 
     AppsScreen(
         state = state,
+        title = title,
         onQueryChanged = viewModel::onQueryChanged,
         onAppSelectionChanged = viewModel::onAppSelectionChanged,
         onRetry = viewModel::onRetry,
@@ -58,6 +63,7 @@ fun AppsRoute(
 @Composable
 fun AppsScreen(
     state: AppsUiState,
+    title: String,
     onQueryChanged: (String) -> Unit,
     onAppSelectionChanged: (App, Boolean) -> Unit,
     onRetry: () -> Unit,
@@ -66,7 +72,7 @@ fun AppsScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.apps_title)) })
+            TopAppBar(title = { Text(title) })
         },
     ) { innerPadding ->
         val contentModifier = Modifier
@@ -237,6 +243,7 @@ private fun AppsScreenPreview() {
                 allowedApps = allowed.filter { it.appName.contains(query, ignoreCase = true) },
                 searchQuery = query,
             ),
+            title = "Choose apps",
             onQueryChanged = { query = it },
             onAppSelectionChanged = { app, isBlocked ->
                 if (isBlocked) {

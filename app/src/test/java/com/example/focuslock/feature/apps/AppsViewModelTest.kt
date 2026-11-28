@@ -3,10 +3,14 @@
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.example.focuslock.domain.model.App
+import com.example.focuslock.domain.model.FocusPreset
 import com.example.focuslock.domain.repository.BlockedAppsRepository
+import com.example.focuslock.domain.repository.FocusPresetRepository
 import com.example.focuslock.domain.repository.InstalledAppsRepository
 import com.example.focuslock.domain.usecase.GetInstalledAppsUseCase
 import com.example.focuslock.domain.usecase.ObserveBlockedAppsUseCase
+import com.example.focuslock.domain.usecase.ObservePresetUseCase
+import com.example.focuslock.domain.usecase.UpdatePresetAppsUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -31,6 +35,7 @@ class AppsViewModelTest {
 
     private val installedAppsRepository: InstalledAppsRepository = mock()
     private val blockedAppsRepository: BlockedAppsRepository = mock()
+    private val focusPresetRepository: FocusPresetRepository = mock()
 
     private val youtube = App(packageName = "com.google.android.youtube", appName = "YouTube")
     private val chrome = App(packageName = "com.android.chrome", appName = "Chrome")
@@ -175,6 +180,38 @@ class AppsViewModelTest {
         }
     }
 
+    @Test
+    fun `preset mode loads preset apps and updates preset on selection change`() = runTest(testDispatcher) {
+        val presetId = "preset-1"
+        val preset = FocusPreset(
+            id = presetId,
+            name = "Work",
+            defaultDurationMinutes = 25,
+            blockedApps = listOf(youtube),
+        )
+        whenever(installedAppsRepository.getInstalledApps()).thenReturn(listOf(chrome, youtube))
+        whenever(focusPresetRepository.observePreset(presetId)).thenReturn(flowOf(preset))
+
+        val viewModel = createViewModel(
+            savedStateHandle = SavedStateHandle(mapOf(AppsViewModel.ARG_PRESET_ID to presetId)),
+        )
+
+        viewModel.uiState.test {
+            assertEquals(AppsUiState.Loading, awaitItem())
+            advanceUntilIdle()
+
+            val content = awaitItem() as AppsUiState.Content
+            assertEquals(listOf(youtube), content.blockedApps)
+            assertEquals(listOf(chrome), content.allowedApps)
+
+            viewModel.onAppSelectionChanged(chrome, blocked = true)
+            advanceUntilIdle()
+            verify(focusPresetRepository).updatePresetApps(presetId, listOf(youtube, chrome))
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createViewModel(
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
     ): AppsViewModel = AppsViewModel(
@@ -182,5 +219,7 @@ class AppsViewModelTest {
         getInstalledApps = GetInstalledAppsUseCase(installedAppsRepository),
         observeBlockedApps = ObserveBlockedAppsUseCase(blockedAppsRepository),
         blockedAppsRepository = blockedAppsRepository,
+        observePreset = ObservePresetUseCase(focusPresetRepository),
+        updatePresetApps = UpdatePresetAppsUseCase(focusPresetRepository),
     )
 }

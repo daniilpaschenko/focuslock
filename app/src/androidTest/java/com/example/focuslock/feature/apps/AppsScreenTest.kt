@@ -33,6 +33,7 @@ class AppsScreenTest {
                         allowedApps = listOf(chrome),
                         searchQuery = "",
                     ),
+                    title = "Choose apps",
                     onQueryChanged = {},
                     onAppSelectionChanged = { app, isBlocked ->
                         toggledApp = app

@@ -34,6 +34,9 @@ class MainActivity : ComponentActivity() {
                             onOpenPresetApps = { presetId ->
                                 navController.navigate("apps/presets/$presetId")
                             },
+                            onOpenManualApps = {
+                                navController.navigate("apps/manual")
+                            },
                         )
                     }
 
@@ -44,12 +47,18 @@ class MainActivity : ComponentActivity() {
                         ),
                     ) {
                         val viewModel: AppsViewModel = hiltViewModel()
-                        AppsRoute(viewModel = viewModel)
+                        AppsRoute(
+                            viewModel = viewModel,
+                            onNavigateBack = { navController.popBackStack() },
+                        )
                     }
 
                     composable("apps/manual") {
                         val viewModel: AppsViewModel = hiltViewModel()
-                        AppsRoute(viewModel = viewModel)
+                        AppsRoute(
+                            viewModel = viewModel,
+                            onNavigateBack = { navController.popBackStack() },
+                        )
                     }
                 }
             }

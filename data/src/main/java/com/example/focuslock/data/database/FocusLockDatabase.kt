@@ -10,8 +10,9 @@ import androidx.room.RoomDatabase
         PresetBlockedAppEntity::class,
         FocusSessionEntity::class,
         FocusSessionBlockedAppEntity::class,
+        ManualBlockingSettingsEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false, // in JSON-file
 )
 abstract class FocusLockDatabase : RoomDatabase() {
@@ -21,4 +22,6 @@ abstract class FocusLockDatabase : RoomDatabase() {
     abstract fun presetDao(): PresetDao
 
     abstract fun focusSessionDao(): FocusSessionDao
+
+    abstract fun manualBlockingSettingsDao(): ManualBlockingSettingsDao
 }

@@ -2,9 +2,11 @@ package com.example.focuslock.data.di
 
 import com.example.focuslock.data.repository.BlockedAppsRepositoryImpl
 import com.example.focuslock.data.repository.FocusPresetRepositoryImpl
+import com.example.focuslock.data.repository.FocusSessionRepositoryImpl
 import com.example.focuslock.data.repository.InstalledAppsRepositoryImpl
 import com.example.focuslock.domain.repository.BlockedAppsRepository
 import com.example.focuslock.domain.repository.FocusPresetRepository
+import com.example.focuslock.domain.repository.FocusSessionRepository
 import com.example.focuslock.domain.repository.InstalledAppsRepository
 import dagger.Binds
 import dagger.Module
@@ -37,4 +39,10 @@ abstract class RepositoryModule {
     abstract fun bindFocusPresetRepository(
         impl: FocusPresetRepositoryImpl,
     ): FocusPresetRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFocusSessionRepository(
+        impl: FocusSessionRepositoryImpl,
+    ): FocusSessionRepository
 }

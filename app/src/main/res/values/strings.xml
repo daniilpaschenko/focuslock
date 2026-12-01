@@ -18,6 +18,11 @@
     <string name="focus_preset_name_label">Preset name</string>
     <string name="focus_create">Create</string>
     <string name="focus_cancel">Cancel</string>
+    <string name="focus_manual_blocking_title">Manual blocking</string>
+    <string name="focus_manual_blocking_enabled">Enabled · %1$d apps selected</string>
+    <string name="focus_manual_blocking_disabled">Disabled</string>
+    <string name="focus_manual_blocking_empty_hint">No apps selected. Manual blocking won\'t affect any apps until you choose them.</string>
+    <string name="focus_manual_blocking_edit_apps">Edit apps</string>`n    <string name="focus_manual_mode_active">Manual blocking is enabled. Timed preset sessions are unavailable while this mode is on.</string>
 
     <!-- Apps screen -->
     <string name="apps_title">Choose apps</string>
@@ -33,4 +38,6 @@
     <string name="apps_empty">No installed apps found</string>
     <string name="apps_error">Couldn\'t load apps</string>
     <string name="apps_retry">Retry</string>
+    <string name="apps_done">Done</string>
+    <string name="apps_cancel">Cancel</string>
 </resources>

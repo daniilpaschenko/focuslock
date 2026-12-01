@@ -1,5 +1,10 @@
 ﻿package com.example.focuslock.data.repository
 
+import com.example.focuslock.data.database.FocusSessionBlockedAppEntity
+import com.example.focuslock.data.database.FocusSessionDao
+import com.example.focuslock.data.database.FocusSessionEntity
+import com.example.focuslock.data.database.FocusSessionWithApps
+import com.example.focuslock.domain.model.App
 import com.example.focuslock.domain.model.FocusSession
 import com.example.focuslock.domain.model.FocusSessionStatus
 import com.example.focuslock.domain.repository.FocusSessionRepository
@@ -8,34 +13,58 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class FocusSessionRepositoryImpl @Inject constructor() : FocusSessionRepository {
+class FocusSessionRepositoryImpl @Inject constructor(
+    private val focusSessionDao: FocusSessionDao,
+) : FocusSessionRepository {
 
-    private val sessions = mutableListOf<FocusSession>()
+    override suspend fun getActiveSession(): FocusSession? =
+        focusSessionDao.getActiveSessionWithApps()?.toDomain()
 
-    override fun getActiveSession(): FocusSession? = synchronized(sessions) {
-        sessions.firstOrNull { it.isOngoing }
-    }
+    override suspend fun getSessions(): List<FocusSession> =
+        focusSessionDao.getSessionsWithApps().map { it.toDomain() }
 
-    override fun getSessions(): List<FocusSession> = synchronized(sessions) {
-        sessions.toList()
-    }
-
-    override fun startSession(session: FocusSession) {
-        synchronized(sessions) {
-            sessions.add(session)
-        }
-    }
-
-    override fun completeSession(sessionId: String, endedAt: Instant) {
-        synchronized(sessions) {
-            val index = sessions.indexOfFirst { it.id == sessionId }
-            if (index >= 0) {
-                val session = sessions[index]
-                sessions[index] = session.copy(
-                    endedAt = endedAt,
-                    status = FocusSessionStatus.COMPLETED,
+    override suspend fun startSession(session: FocusSession) {
+        focusSessionDao.startSession(
+            session = session.toEntity(),
+            apps = session.blockedApps.map { app ->
+                FocusSessionBlockedAppEntity(
+                    sessionId = session.id,
+                    packageName = app.packageName,
+                    appName = app.appName,
                 )
-            }
-        }
+            },
+        )
     }
+
+    override suspend fun completeSession(sessionId: String, endedAt: Instant) {
+        focusSessionDao.completeSession(
+            sessionId = sessionId,
+            endedAtEpochMillis = endedAt.toEpochMilli(),
+            status = FocusSessionStatus.COMPLETED.name,
+        )
+    }
+
+    private fun FocusSessionWithApps.toDomain(): FocusSession =
+        FocusSession(
+            id = session.id,
+            startedAt = Instant.ofEpochMilli(session.startedAtEpochMillis),
+            plannedDurationMinutes = session.plannedDurationMinutes,
+            endedAt = session.endedAtEpochMillis?.let(Instant::ofEpochMilli),
+            blockedApps = blockedApps.map { app ->
+                App(
+                    packageName = app.packageName,
+                    appName = app.appName,
+                )
+            },
+            status = FocusSessionStatus.valueOf(session.status),
+        )
+
+    private fun FocusSession.toEntity(): FocusSessionEntity =
+        FocusSessionEntity(
+            id = id,
+            startedAtEpochMillis = startedAt.toEpochMilli(),
+            plannedDurationMinutes = plannedDurationMinutes,
+            endedAtEpochMillis = endedAt?.toEpochMilli(),
+            status = status.name,
+        )
 }

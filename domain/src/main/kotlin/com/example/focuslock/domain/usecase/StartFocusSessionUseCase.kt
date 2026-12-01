@@ -13,7 +13,7 @@ import javax.inject.Inject
 class StartFocusSessionUseCase @Inject constructor(
     private val focusSessionRepository: FocusSessionRepository,
 ) {
-    operator fun invoke(
+    suspend operator fun invoke(
         plannedDurationMinutes: Int,
         blockedApps: List<App>,
         id: String = UUID.randomUUID().toString(),

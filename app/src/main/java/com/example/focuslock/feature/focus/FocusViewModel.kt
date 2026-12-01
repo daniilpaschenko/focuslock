@@ -4,7 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.focuslock.domain.usecase.CreatePresetUseCase
+import com.example.focuslock.domain.usecase.ObserveBlockedAppsUseCase
+import com.example.focuslock.domain.usecase.ObserveManualBlockingEnabledUseCase
 import com.example.focuslock.domain.usecase.ObservePresetsUseCase
+import com.example.focuslock.domain.usecase.SetManualBlockingEnabledUseCase
 import com.example.focuslock.domain.usecase.StartFocusSessionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -20,8 +24,11 @@ import javax.inject.Inject
 class FocusViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     observePresets: ObservePresetsUseCase,
+    observeManualBlockingEnabled: ObserveManualBlockingEnabledUseCase,
+    observeBlockedApps: ObserveBlockedAppsUseCase,
     private val createPresetUseCase: CreatePresetUseCase,
     private val startFocusSessionUseCase: StartFocusSessionUseCase,
+    private val setManualBlockingEnabledUseCase: SetManualBlockingEnabledUseCase,
 ) : ViewModel() {
 
     private val selectedMinutes = savedStateHandle.getStateFlow(
@@ -37,6 +44,18 @@ class FocusViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),
     )
+    private val isManualBlockingEnabled = observeManualBlockingEnabled().stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = false,
+    )
+    private val manualBlockedAppsCount = observeBlockedApps()
+        .map { it.size }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0,
+        )
 
     // keeps 1 buffered event so snackbar messages aren't lost during UI recreation
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -46,11 +65,15 @@ class FocusViewModel @Inject constructor(
         selectedMinutes,
         presets,
         selectedPresetId,
-    ) { minutes, presetList, presetId ->
+        isManualBlockingEnabled,
+        manualBlockedAppsCount,
+    ) { minutes, presetList, presetId, manualEnabled, blockedCount ->
         FocusUiState(
             selectedMinutes = minutes,
             presets = presetList,
             selectedPresetId = presetId,
+            isManualBlockingEnabled = manualEnabled,
+            manualBlockedAppsCount = blockedCount,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -89,8 +112,17 @@ class FocusViewModel @Inject constructor(
     private val _navigateToPresetApps = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val navigateToPresetApps = _navigateToPresetApps.asSharedFlow()
 
+    fun onManualBlockingEnabledChanged(enabled: Boolean) {
+        viewModelScope.launch {
+            setManualBlockingEnabledUseCase(enabled)
+        }
+    }
+
     fun onStartClicked() {
-        val selectedPreset = uiState.value.selectedPreset
+        val state = uiState.value
+        if (state.isManualBlockingEnabled) return
+
+        val selectedPreset = state.selectedPreset
         if (selectedPreset == null) {
             _snackbarMessages.tryEmit(SNACKBAR_SELECT_PRESET)
             return
@@ -98,7 +130,7 @@ class FocusViewModel @Inject constructor(
 
         viewModelScope.launch {
             startFocusSessionUseCase(
-                plannedDurationMinutes = uiState.value.selectedMinutes,
+                plannedDurationMinutes = state.selectedMinutes,
                 blockedApps = selectedPreset.blockedApps,
             )
             _snackbarMessages.tryEmit(SNACKBAR_SESSION_STARTED)

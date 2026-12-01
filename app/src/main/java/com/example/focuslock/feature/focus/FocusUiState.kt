@@ -6,9 +6,14 @@ data class FocusUiState(
     val selectedMinutes: Int = DEFAULT_DURATION_MINUTES,
     val presets: List<FocusPreset> = emptyList(),
     val selectedPresetId: String? = null,
+    val isManualBlockingEnabled: Boolean = false,
+    val manualBlockedAppsCount: Int = 0,
 ) {
     val selectedPreset: FocusPreset?
         get() = presets.firstOrNull { it.id == selectedPresetId }
+
+    val showManualBlockingEmptyHint: Boolean
+        get() = isManualBlockingEnabled && manualBlockedAppsCount == 0
 
     companion object {
         const val DEFAULT_DURATION_MINUTES = 25

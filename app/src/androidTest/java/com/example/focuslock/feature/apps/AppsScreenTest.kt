@@ -40,6 +40,8 @@ class AppsScreenTest {
                         toggledBlocked = isBlocked
                     },
                     onRetry = {},
+                    onDone = {},
+                    onCancel = {},
                 )
             }
         }

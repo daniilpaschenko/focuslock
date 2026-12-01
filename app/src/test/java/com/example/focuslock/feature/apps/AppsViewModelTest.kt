@@ -25,6 +25,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -131,7 +132,38 @@ class AppsViewModelTest {
     }
 
     @Test
-    fun `onAppSelectionChanged adds or removes blocked app`() = runTest(testDispatcher) {
+    fun `onAppSelectionChanged updates draft and onDone persists manual changes`() = runTest(testDispatcher) {
+        whenever(installedAppsRepository.getInstalledApps()).thenReturn(listOf(chrome, youtube))
+        whenever(blockedAppsRepository.observeBlockedApps()).thenReturn(flowOf(emptyList()))
+
+        val viewModel = createViewModel()
+        var doneCalled = false
+
+        viewModel.uiState.test {
+            assertEquals(AppsUiState.Loading, awaitItem())
+            advanceUntilIdle()
+            awaitItem() // initial content
+
+            viewModel.onAppSelectionChanged(youtube, blocked = true)
+            advanceUntilIdle()
+
+            val updated = awaitItem() as AppsUiState.Content
+            assertEquals(listOf(youtube), updated.blockedApps)
+            assertEquals(listOf(chrome), updated.allowedApps)
+            verify(blockedAppsRepository, never()).addBlockedApp(youtube)
+
+            viewModel.onDone { doneCalled = true }
+            advanceUntilIdle()
+
+            verify(blockedAppsRepository).addBlockedApp(youtube)
+            assertTrue(doneCalled)
+
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `cancel does not persist draft changes`() = runTest(testDispatcher) {
         whenever(installedAppsRepository.getInstalledApps()).thenReturn(listOf(chrome, youtube))
         whenever(blockedAppsRepository.observeBlockedApps()).thenReturn(flowOf(emptyList()))
 
@@ -144,11 +176,11 @@ class AppsViewModelTest {
 
             viewModel.onAppSelectionChanged(youtube, blocked = true)
             advanceUntilIdle()
-            verify(blockedAppsRepository).addBlockedApp(youtube)
+            awaitItem() // draft updated
 
-            viewModel.onAppSelectionChanged(youtube, blocked = false)
-            advanceUntilIdle()
-            verify(blockedAppsRepository).removeBlockedApp(youtube.packageName)
+            // no onDone call simulates Cancel/back
+            verify(blockedAppsRepository, never()).addBlockedApp(youtube)
+            verify(blockedAppsRepository, never()).removeBlockedApp(youtube.packageName)
 
             cancelAndIgnoreRemainingEvents()
         }
@@ -181,7 +213,7 @@ class AppsViewModelTest {
     }
 
     @Test
-    fun `preset mode loads preset apps and updates preset on selection change`() = runTest(testDispatcher) {
+    fun `preset mode loads preset apps and onDone persists draft`() = runTest(testDispatcher) {
         val presetId = "preset-1"
         val preset = FocusPreset(
             id = presetId,
@@ -195,6 +227,7 @@ class AppsViewModelTest {
         val viewModel = createViewModel(
             savedStateHandle = SavedStateHandle(mapOf(AppsViewModel.ARG_PRESET_ID to presetId)),
         )
+        var doneCalled = false
 
         viewModel.uiState.test {
             assertEquals(AppsUiState.Loading, awaitItem())
@@ -206,7 +239,16 @@ class AppsViewModelTest {
 
             viewModel.onAppSelectionChanged(chrome, blocked = true)
             advanceUntilIdle()
+
+            val updated = awaitItem() as AppsUiState.Content
+            assertEquals(listOf(youtube, chrome).sortedBy { it.appName.lowercase() }, updated.blockedApps)
+            verify(focusPresetRepository, never()).updatePresetApps(presetId, listOf(youtube, chrome))
+
+            viewModel.onDone { doneCalled = true }
+            advanceUntilIdle()
+
             verify(focusPresetRepository).updatePresetApps(presetId, listOf(youtube, chrome))
+            assertTrue(doneCalled)
 
             cancelAndIgnoreRemainingEvents()
         }

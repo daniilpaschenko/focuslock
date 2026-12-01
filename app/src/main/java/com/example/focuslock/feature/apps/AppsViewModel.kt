@@ -10,12 +10,11 @@ import com.example.focuslock.domain.usecase.ObserveBlockedAppsUseCase
 import com.example.focuslock.domain.usecase.ObservePresetUseCase
 import com.example.focuslock.domain.usecase.UpdatePresetAppsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -24,9 +23,9 @@ import javax.inject.Inject
 class AppsViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val getInstalledApps: GetInstalledAppsUseCase,
-    observeBlockedApps: ObserveBlockedAppsUseCase,
+    private val observeBlockedApps: ObserveBlockedAppsUseCase,
     private val blockedAppsRepository: BlockedAppsRepository,
-    observePreset: ObservePresetUseCase,
+    private val observePreset: ObservePresetUseCase,
     private val updatePresetApps: UpdatePresetAppsUseCase,
 ) : ViewModel() {
 
@@ -37,38 +36,27 @@ class AppsViewModel @Inject constructor(
     // null = still loading
     private val installedApps = MutableStateFlow<Result<List<App>>?>(null)
 
+    // null = initial blocked apps not loaded yet
+    private val draftBlockedApps = MutableStateFlow<List<App>?>(null)
+
     private val searchQuery: StateFlow<String> =
         savedStateHandle.getStateFlow(KEY_QUERY, "")
 
-    private val blockedApps: Flow<List<App>> = when (val m = mode) {
-        AppsMode.Manual -> observeBlockedApps()
-        is AppsMode.Preset -> observePreset(m.presetId).map { it?.blockedApps.orEmpty() }
-    }
-
-    private val blockedPackages: Flow<Set<String>> = blockedApps.map { apps ->
-        apps.mapTo(HashSet()) { it.packageName }
-    }
-
-    private val blockedAppsState: StateFlow<List<App>> = blockedApps.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = emptyList(),
-    )
-
     val uiState: StateFlow<AppsUiState> = combine(
         installedApps,
-        blockedPackages,
+        draftBlockedApps,
         searchQuery,
-    ) { installedResult, blocked, query ->
+    ) { installedResult, draftBlocked, query ->
         when {
-            installedResult == null -> AppsUiState.Loading
+            installedResult == null || draftBlocked == null -> AppsUiState.Loading
             installedResult.isFailure -> AppsUiState.Error
             else -> {
                 val installed = installedResult.getOrThrow()
                 if (installed.isEmpty()) {
                     AppsUiState.Empty
                 } else {
-                    val (blockedApps, others) = installed.partition { it.packageName in blocked }
+                    val blockedPackages = draftBlocked.mapTo(HashSet()) { it.packageName }
+                    val (blockedApps, others) = installed.partition { it.packageName in blockedPackages }
                     AppsUiState.Content(
                         blockedApps = blockedApps.sortedBy { it.appName.lowercase() },
                         allowedApps = others
@@ -87,6 +75,7 @@ class AppsViewModel @Inject constructor(
 
     init {
         loadInstalledApps()
+        loadInitialBlockedApps()
     }
 
     fun onQueryChanged(query: String) {
@@ -94,37 +83,59 @@ class AppsViewModel @Inject constructor(
     }
 
     fun onAppSelectionChanged(app: App, blocked: Boolean) {
-        viewModelScope.launch {
-            when (val m = mode) {
-                AppsMode.Manual -> {
-                    if (blocked) {
-                        blockedAppsRepository.addBlockedApp(app)
-                    } else {
-                        blockedAppsRepository.removeBlockedApp(app.packageName)
-                    }
-                }
-
-                is AppsMode.Preset -> {
-                    val current = blockedAppsState.value
-                    val updated = if (blocked) {
-                        (current + app).distinctBy { it.packageName }
-                    } else {
-                        current.filterNot { it.packageName == app.packageName }
-                    }
-                    updatePresetApps(m.presetId, updated)
-                }
-            }
+        val current = draftBlockedApps.value ?: return
+        draftBlockedApps.value = if (blocked) {
+            (current + app).distinctBy { it.packageName }
+        } else {
+            current.filterNot { it.packageName == app.packageName }
         }
     }
 
     fun onRetry() {
         installedApps.value = null
         loadInstalledApps()
+        if (draftBlockedApps.value == null) {
+            loadInitialBlockedApps()
+        }
+    }
+
+    fun onDone(onComplete: () -> Unit) {
+        val draft = draftBlockedApps.value ?: return
+        viewModelScope.launch {
+            saveBlockedApps(draft)
+            onComplete()
+        }
     }
 
     private fun loadInstalledApps() {
         viewModelScope.launch {
             installedApps.value = runCatching { getInstalledApps() }
+        }
+    }
+
+    private fun loadInitialBlockedApps() {
+        viewModelScope.launch {
+            draftBlockedApps.value = when (val m = mode) {
+                AppsMode.Manual -> observeBlockedApps().first()
+                is AppsMode.Preset -> observePreset(m.presetId).first()?.blockedApps.orEmpty()
+            }
+        }
+    }
+
+    private suspend fun saveBlockedApps(apps: List<App>) {
+        when (val m = mode) {
+            AppsMode.Manual -> {
+                val original = observeBlockedApps().first()
+                val originalPackages = original.mapTo(HashSet()) { it.packageName }
+                val draftPackages = apps.mapTo(HashSet()) { it.packageName }
+
+                apps.filter { it.packageName !in originalPackages }
+                    .forEach { blockedAppsRepository.addBlockedApp(it) }
+                original.filter { it.packageName !in draftPackages }
+                    .forEach { blockedAppsRepository.removeBlockedApp(it.packageName) }
+            }
+
+            is AppsMode.Preset -> updatePresetApps(m.presetId, apps)
         }
     }
 

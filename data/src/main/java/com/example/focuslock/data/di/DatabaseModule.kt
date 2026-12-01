@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.example.focuslock.data.database.BlockedAppsDao
 import com.example.focuslock.data.database.FocusLockDatabase
+import com.example.focuslock.data.database.FocusSessionDao
 import com.example.focuslock.data.database.PresetDao
 import dagger.Module
 import dagger.Provides
@@ -38,4 +39,9 @@ object DatabaseModule {
     fun providePresetDao(
         database: FocusLockDatabase,
     ): PresetDao = database.presetDao()
+
+    @Provides
+    fun provideFocusSessionDao(
+        database: FocusLockDatabase,
+    ): FocusSessionDao = database.focusSessionDao()
 }

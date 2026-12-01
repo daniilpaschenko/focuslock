@@ -96,11 +96,13 @@ class FocusViewModel @Inject constructor(
             return
         }
 
-        startFocusSessionUseCase(
-            plannedDurationMinutes = uiState.value.selectedMinutes,
-            blockedApps = selectedPreset.blockedApps,
-        )
-        _snackbarMessages.tryEmit(SNACKBAR_SESSION_STARTED)
+        viewModelScope.launch {
+            startFocusSessionUseCase(
+                plannedDurationMinutes = uiState.value.selectedMinutes,
+                blockedApps = selectedPreset.blockedApps,
+            )
+            _snackbarMessages.tryEmit(SNACKBAR_SESSION_STARTED)
+        }
     }
 
     private fun updateMinutes(minutes: Int) {

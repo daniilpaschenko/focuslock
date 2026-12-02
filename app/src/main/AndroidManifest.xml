@@ -34,6 +34,8 @@
             android:name=".enforcement.BlockedAppActivity"
             android:exported="false"
             android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.example.focuslock.blocked_app"
             android:theme="@style/Theme.Focuslock" />
         <!-- accessibility service-->
         <service

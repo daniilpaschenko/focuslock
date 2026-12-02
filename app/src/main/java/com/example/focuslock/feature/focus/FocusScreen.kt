@@ -1,5 +1,7 @@
 ﻿package com.example.focuslock.feature.focus
 
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,12 +13,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -40,10 +45,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.focuslock.R
 import com.example.focuslock.domain.model.FocusPreset
@@ -57,6 +65,11 @@ fun FocusRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshAccessibilityPermission()
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.snackbarMessages.collect { message ->
@@ -80,6 +93,11 @@ fun FocusRoute(
         onStartClick = viewModel::onStartClicked,
         onManualBlockingEnabledChanged = viewModel::onManualBlockingEnabledChanged,
         onOpenManualApps = onOpenManualApps,
+        onOpenAccessibilitySettings = {
+            context.startActivity(
+                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        },
         modifier = modifier,
     )
 }
@@ -96,6 +114,7 @@ fun FocusScreen(
     onStartClick: () -> Unit,
     onManualBlockingEnabledChanged: (Boolean) -> Unit,
     onOpenManualApps: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showPresetDialog by rememberSaveable { mutableStateOf(false) }
@@ -112,9 +131,10 @@ fun FocusScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 24.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.Top,
         ) {
             if (!uiState.isManualBlockingEnabled) {
                 Text(
@@ -201,6 +221,14 @@ fun FocusScreen(
                 )
             }
 
+            AccessibilityPermissionCard(
+                isGranted = uiState.isAccessibilityPermissionGranted,
+                onOpenSettings = onOpenAccessibilitySettings,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             ManualBlockingCard(
                 isEnabled = uiState.isManualBlockingEnabled,
                 blockedAppsCount = uiState.manualBlockedAppsCount,
@@ -236,6 +264,40 @@ fun FocusScreen(
             },
             onDismiss = { showCreatePresetDialog = false },
         )
+    }
+}
+
+@Composable
+private fun AccessibilityPermissionCard(
+    isGranted: Boolean,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.focus_accessibility_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(
+                    if (isGranted) {
+                        R.string.focus_accessibility_granted
+                    } else {
+                        R.string.focus_accessibility_missing
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (!isGranted) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(onClick = onOpenSettings) {
+                    Text(text = stringResource(R.string.focus_accessibility_open_settings))
+                }
+            }
+        }
     }
 }
 

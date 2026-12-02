@@ -40,4 +40,12 @@
     <string name="apps_retry">Retry</string>
     <string name="apps_done">Done</string>
     <string name="apps_cancel">Cancel</string>
+    <string name="focus_accessibility_title">App blocking permission</string>
+    <string name="focus_accessibility_granted">Accessibility service is enabled</string>
+    <string name="focus_accessibility_missing">Grant accessibility permission so FocusLock can block selected apps.</string>
+    <string name="focus_accessibility_open_settings">Open accessibility settings</string>
+    <string name="accessibility_service_description">FocusLock uses this service to detect when a blocked app opens and return you to FocusLock.</string>
+    <string name="blocked_app_title">App blocked</string>
+    <string name="blocked_app_message">%1$s is blocked by FocusLock</string>
+    <string name="blocked_app_return">Return to Focus</string>
 </resources>

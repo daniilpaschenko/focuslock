@@ -2,6 +2,7 @@ package com.example.focuslock.enforcement
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import com.example.focuslock.domain.usecase.GetActiveBlockedPackagesUseCase
@@ -47,6 +48,7 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
             startActivity(
                 Intent(this@FocusBlockingAccessibilityService, BlockedAppActivity::class.java)
                     .putExtra(BlockedAppActivity.EXTRA_BLOCKED_PACKAGE, openedPackage)
+                    .putExtra(BlockedAppActivity.EXTRA_BLOCKED_APP_NAME, getAppLabel(openedPackage))
                     .addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_CLEAR_TASK or
@@ -54,6 +56,13 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
                     ),
             )
         }
+    }
+
+    private fun getAppLabel(packageName: String): String = try {
+        val applicationInfo = packageManager.getApplicationInfo(packageName, 0)
+        packageManager.getApplicationLabel(applicationInfo).toString()
+    } catch (_: PackageManager.NameNotFoundException) {
+        packageName
     }
 
     override fun onInterrupt() {

@@ -33,7 +33,9 @@ class BlockedAppActivity : ComponentActivity() {
             },
         )
 
-        val blockedPackage = intent.getStringExtra(EXTRA_BLOCKED_PACKAGE).orEmpty()
+        val blockedAppName = intent.getStringExtra(EXTRA_BLOCKED_APP_NAME)
+            ?: intent.getStringExtra(EXTRA_BLOCKED_PACKAGE)
+            ?: ""
 
         setContent {
             FocuslockTheme {
@@ -50,7 +52,7 @@ class BlockedAppActivity : ComponentActivity() {
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        text = stringResource(R.string.blocked_app_message, blockedPackage),
+                        text = stringResource(R.string.blocked_app_message, blockedAppName),
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(top = 16.dp),
@@ -86,5 +88,6 @@ class BlockedAppActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_BLOCKED_PACKAGE = "blocked_package"
+        const val EXTRA_BLOCKED_APP_NAME = "blocked_app_name"
     }
 }

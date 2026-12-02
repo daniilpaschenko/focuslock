@@ -1,10 +1,12 @@
 package com.example.focuslock.data.di
 
+import com.example.focuslock.data.repository.AccessibilityPermissionRepositoryImpl
 import com.example.focuslock.data.repository.BlockedAppsRepositoryImpl
 import com.example.focuslock.data.repository.FocusPresetRepositoryImpl
 import com.example.focuslock.data.repository.FocusSessionRepositoryImpl
 import com.example.focuslock.data.repository.InstalledAppsRepositoryImpl
 import com.example.focuslock.data.repository.ManualBlockingRepositoryImpl
+import com.example.focuslock.domain.repository.AccessibilityPermissionRepository
 import com.example.focuslock.domain.repository.BlockedAppsRepository
 import com.example.focuslock.domain.repository.FocusPresetRepository
 import com.example.focuslock.domain.repository.FocusSessionRepository
@@ -53,4 +55,10 @@ abstract class RepositoryModule {
     abstract fun bindManualBlockingRepository(
         impl: ManualBlockingRepositoryImpl,
     ): ManualBlockingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAccessibilityPermissionRepository(
+        impl: AccessibilityPermissionRepositoryImpl,
+    ): AccessibilityPermissionRepository
 }

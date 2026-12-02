@@ -1,0 +1,71 @@
+package com.example.focuslock.enforcement
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import com.example.focuslock.domain.usecase.GetActiveBlockedPackagesUseCase
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class FocusBlockingAccessibilityService : AccessibilityService() {
+
+    @Inject
+    lateinit var getActiveBlockedPackages: GetActiveBlockedPackagesUseCase
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var activeJob: Job? = null
+    private var lastBlockedPackage: String? = null
+    private var lastBlockedAt: Long = 0L
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val openedPackage = event?.packageName?.toString()?.takeIf { it.isNotBlank() } ?: return
+        // self-locking protection
+        if (openedPackage == packageName) return
+
+        activeJob?.cancel()
+        activeJob = serviceScope.launch {
+            val blockedPackages = getActiveBlockedPackages()
+            if (openedPackage !in blockedPackages) return@launch
+
+            val now = SystemClock.uptimeMillis()
+            if (openedPackage == lastBlockedPackage && now - lastBlockedAt < BLOCK_DEBOUNCE_MS) {
+                return@launch
+            }
+            lastBlockedPackage = openedPackage
+            lastBlockedAt = now
+            // returns to home page
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            // launches screen BlockedAppActivity
+            startActivity(
+                Intent(this@FocusBlockingAccessibilityService, BlockedAppActivity::class.java)
+                    .putExtra(BlockedAppActivity.EXTRA_BLOCKED_PACKAGE, openedPackage)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
+                    ),
+            )
+        }
+    }
+
+    override fun onInterrupt() {
+        activeJob?.cancel()
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val BLOCK_DEBOUNCE_MS = 1_500L
+    }
+}

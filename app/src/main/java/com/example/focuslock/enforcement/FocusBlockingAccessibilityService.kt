@@ -41,15 +41,15 @@ class FocusBlockingAccessibilityService : AccessibilityService() {
             }
             lastBlockedPackage = openedPackage
             lastBlockedAt = now
-            // returns to home page
-            performGlobalAction(GLOBAL_ACTION_HOME)
-            // launches screen BlockedAppActivity
+            // shows the blocking screen in its own task, directly on top of the blocked app
+            // do not send HOME first: it raced with this start and could leave the blocker
+            // in the FocusLock task instead of showing it immediately
             startActivity(
                 Intent(this@FocusBlockingAccessibilityService, BlockedAppActivity::class.java)
                     .putExtra(BlockedAppActivity.EXTRA_BLOCKED_PACKAGE, openedPackage)
                     .addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_CLEAR_TASK or
                             Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
                     ),
             )

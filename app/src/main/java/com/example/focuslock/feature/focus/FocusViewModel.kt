@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.focuslock.domain.usecase.CreatePresetUseCase
+import com.example.focuslock.domain.usecase.IsAccessibilityPermissionGrantedUseCase
 import com.example.focuslock.domain.usecase.ObserveBlockedAppsUseCase
 import com.example.focuslock.domain.usecase.ObserveManualBlockingEnabledUseCase
 import com.example.focuslock.domain.usecase.ObservePresetsUseCase
@@ -11,9 +12,11 @@ import com.example.focuslock.domain.usecase.SetManualBlockingEnabledUseCase
 import com.example.focuslock.domain.usecase.StartFocusSessionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -29,6 +32,7 @@ class FocusViewModel @Inject constructor(
     private val createPresetUseCase: CreatePresetUseCase,
     private val startFocusSessionUseCase: StartFocusSessionUseCase,
     private val setManualBlockingEnabledUseCase: SetManualBlockingEnabledUseCase,
+    private val isAccessibilityPermissionGranted: IsAccessibilityPermissionGrantedUseCase,
 ) : ViewModel() {
 
     private val selectedMinutes = savedStateHandle.getStateFlow(
@@ -56,25 +60,36 @@ class FocusViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = 0,
         )
+    private val _accessibilityPermissionGranted = MutableStateFlow(false)
+    val accessibilityPermissionGranted: StateFlow<Boolean> = _accessibilityPermissionGranted.asStateFlow()
+
+    init {
+        refreshAccessibilityPermission()
+    }
 
     // keeps 1 buffered event so snackbar messages aren't lost during UI recreation
     private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val snackbarMessages = _snackbarMessages.asSharedFlow()
 
     val uiState: StateFlow<FocusUiState> = combine(
-        selectedMinutes,
-        presets,
-        selectedPresetId,
-        isManualBlockingEnabled,
-        manualBlockedAppsCount,
-    ) { minutes, presetList, presetId, manualEnabled, blockedCount ->
-        FocusUiState(
-            selectedMinutes = minutes,
-            presets = presetList,
-            selectedPresetId = presetId,
-            isManualBlockingEnabled = manualEnabled,
-            manualBlockedAppsCount = blockedCount,
-        )
+        combine(
+            selectedMinutes,
+            presets,
+            selectedPresetId,
+            isManualBlockingEnabled,
+            manualBlockedAppsCount,
+        ) { minutes, presetList, presetId, manualEnabled, blockedCount ->
+            FocusUiState(
+                selectedMinutes = minutes,
+                presets = presetList,
+                selectedPresetId = presetId,
+                isManualBlockingEnabled = manualEnabled,
+                manualBlockedAppsCount = blockedCount,
+            )
+        },
+        _accessibilityPermissionGranted,
+    ) { state, permissionGranted ->
+        state.copy(isAccessibilityPermissionGranted = permissionGranted)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -112,7 +127,17 @@ class FocusViewModel @Inject constructor(
     private val _navigateToPresetApps = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val navigateToPresetApps = _navigateToPresetApps.asSharedFlow()
 
+    fun refreshAccessibilityPermission() {
+        _accessibilityPermissionGranted.value = isAccessibilityPermissionGranted()
+    }
+
     fun onManualBlockingEnabledChanged(enabled: Boolean) {
+        if (enabled && !uiState.value.isAccessibilityPermissionGranted) {
+            refreshAccessibilityPermission()
+            _snackbarMessages.tryEmit(SNACKBAR_ACCESSIBILITY_REQUIRED)
+            return
+        }
+
         viewModelScope.launch {
             setManualBlockingEnabledUseCase(enabled)
         }
@@ -121,6 +146,12 @@ class FocusViewModel @Inject constructor(
     fun onStartClicked() {
         val state = uiState.value
         if (state.isManualBlockingEnabled) return
+
+        if (!state.isAccessibilityPermissionGranted) {
+            refreshAccessibilityPermission()
+            _snackbarMessages.tryEmit(SNACKBAR_ACCESSIBILITY_REQUIRED)
+            return
+        }
 
         val selectedPreset = state.selectedPreset
         if (selectedPreset == null) {
@@ -149,6 +180,8 @@ class FocusViewModel @Inject constructor(
         const val KEY_SELECTED_PRESET_ID = "focus_selected_preset_id"
         const val SNACKBAR_SELECT_PRESET = "Select or create a preset to start"
         const val SNACKBAR_PRESET_CREATED = "Preset created"
-        const val SNACKBAR_SESSION_STARTED = "Session started (screen in development)"
+        const val SNACKBAR_SESSION_STARTED = "Session started"
+        const val SNACKBAR_ACCESSIBILITY_REQUIRED =
+            "Grant accessibility permission to enable app blocking"
     }
 }

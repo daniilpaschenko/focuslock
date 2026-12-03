@@ -15,5 +15,11 @@ interface FocusPresetRepository {
 
     suspend fun createPreset(name: String, defaultDurationMinutes: Int): String
 
+    suspend fun renamePreset(presetId: String, name: String)
+
+    suspend fun updatePresetDefaultDuration(presetId: String, defaultDurationMinutes: Int)
+
+    suspend fun deletePreset(presetId: String)
+
     suspend fun updatePresetApps(presetId: String, apps: List<App>)
 }

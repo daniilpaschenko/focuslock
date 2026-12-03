@@ -4,12 +4,15 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.focuslock.domain.usecase.CreatePresetUseCase
+import com.example.focuslock.domain.usecase.DeletePresetUseCase
 import com.example.focuslock.domain.usecase.IsAccessibilityPermissionGrantedUseCase
 import com.example.focuslock.domain.usecase.ObserveBlockedAppsUseCase
 import com.example.focuslock.domain.usecase.ObserveManualBlockingEnabledUseCase
 import com.example.focuslock.domain.usecase.ObservePresetsUseCase
+import com.example.focuslock.domain.usecase.RenamePresetUseCase
 import com.example.focuslock.domain.usecase.SetManualBlockingEnabledUseCase
 import com.example.focuslock.domain.usecase.StartFocusSessionUseCase
+import com.example.focuslock.domain.usecase.UpdatePresetDefaultDurationUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +33,9 @@ class FocusViewModel @Inject constructor(
     observeManualBlockingEnabled: ObserveManualBlockingEnabledUseCase,
     observeBlockedApps: ObserveBlockedAppsUseCase,
     private val createPresetUseCase: CreatePresetUseCase,
+    private val renamePresetUseCase: RenamePresetUseCase,
+    private val deletePresetUseCase: DeletePresetUseCase,
+    private val updatePresetDefaultDurationUseCase: UpdatePresetDefaultDurationUseCase,
     private val startFocusSessionUseCase: StartFocusSessionUseCase,
     private val setManualBlockingEnabledUseCase: SetManualBlockingEnabledUseCase,
     private val isAccessibilityPermissionGranted: IsAccessibilityPermissionGrantedUseCase,
@@ -122,6 +128,40 @@ class FocusViewModel @Inject constructor(
             _snackbarMessages.tryEmit(SNACKBAR_PRESET_CREATED)
             _navigateToPresetApps.tryEmit(presetId)
         }
+    }
+
+    fun renamePreset(presetId: String, name: String) {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return
+        viewModelScope.launch {
+            renamePresetUseCase(presetId, trimmedName)
+        }
+    }
+
+    fun updatePresetDefaultDuration(presetId: String, defaultDurationMinutes: Int) {
+        val coercedMinutes = defaultDurationMinutes.coerceIn(
+            FocusUiState.MIN_DURATION_MINUTES,
+            FocusUiState.MAX_DURATION_MINUTES,
+        )
+        viewModelScope.launch {
+            updatePresetDefaultDurationUseCase(presetId, coercedMinutes)
+            if (uiState.value.selectedPresetId == presetId) {
+                updateMinutes(coercedMinutes)
+            }
+        }
+    }
+
+    fun deletePreset(presetId: String) {
+        viewModelScope.launch {
+            deletePresetUseCase(presetId)
+            if (uiState.value.selectedPresetId == presetId) {
+                savedStateHandle[KEY_SELECTED_PRESET_ID] = null
+            }
+        }
+    }
+
+    fun onEditPresetApps(presetId: String) {
+        _navigateToPresetApps.tryEmit(presetId)
     }
 
     private val _navigateToPresetApps = MutableSharedFlow<String>(extraBufferCapacity = 1)

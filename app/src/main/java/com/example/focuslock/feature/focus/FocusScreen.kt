@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,11 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -93,6 +97,10 @@ fun FocusRoute(
         onStartClick = viewModel::onStartClicked,
         onManualBlockingEnabledChanged = viewModel::onManualBlockingEnabledChanged,
         onOpenManualApps = onOpenManualApps,
+        onRenamePreset = viewModel::renamePreset,
+        onUpdatePresetDefaultDuration = viewModel::updatePresetDefaultDuration,
+        onDeletePreset = viewModel::deletePreset,
+        onEditPresetApps = viewModel::onEditPresetApps,
         onOpenAccessibilitySettings = {
             context.startActivity(
                 Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -114,11 +122,19 @@ fun FocusScreen(
     onStartClick: () -> Unit,
     onManualBlockingEnabledChanged: (Boolean) -> Unit,
     onOpenManualApps: () -> Unit,
+    onRenamePreset: (String, String) -> Unit,
+    onUpdatePresetDefaultDuration: (String, Int) -> Unit,
+    onDeletePreset: (String) -> Unit,
+    onEditPresetApps: (String) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showPresetDialog by rememberSaveable { mutableStateOf(false) }
     var showCreatePresetDialog by rememberSaveable { mutableStateOf(false) }
+    var presetToEditId by rememberSaveable { mutableStateOf<String?>(null) }
+    var presetToDeleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val presetToEdit = presetToEditId?.let { id -> uiState.presets.firstOrNull { it.id == id } }
+    val presetToDelete = presetToDeleteId?.let { id -> uiState.presets.firstOrNull { it.id == id } }
 
     Scaffold(
         modifier = modifier,
@@ -252,8 +268,53 @@ fun FocusScreen(
                 showPresetDialog = false
                 showCreatePresetDialog = true
             },
+            onEditPreset = { preset ->
+                presetToEditId = preset.id
+            },
+            onEditPresetApps = { presetId ->
+                showPresetDialog = false
+                onEditPresetApps(presetId)
+            },
+            onDeletePreset = { preset ->
+                presetToDeleteId = preset.id
+            },
             onDismiss = { showPresetDialog = false },
         )
+    }
+
+    presetToEdit?.let { preset ->
+        EditPresetDialog(
+            preset = preset,
+            onConfirm = { name, defaultDurationMinutes ->
+                onRenamePreset(preset.id, name)
+                onUpdatePresetDefaultDuration(preset.id, defaultDurationMinutes)
+                presetToEditId = null
+            },
+            onEditApps = {
+                presetToEditId = null
+                showPresetDialog = false
+                onEditPresetApps(preset.id)
+            },
+            onDismiss = { presetToEditId = null },
+        )
+    }
+
+    presetToDelete?.let { preset ->
+        DeletePresetDialog(
+            presetName = preset.name,
+            onConfirm = {
+                onDeletePreset(preset.id)
+                presetToDeleteId = null
+            },
+            onDismiss = { presetToDeleteId = null },
+        )
+    }
+
+    if (presetToEditId != null && presetToEdit == null) {
+        presetToEditId = null
+    }
+    if (presetToDeleteId != null && presetToDelete == null) {
+        presetToDeleteId = null
     }
 
     if (showCreatePresetDialog) {
@@ -361,6 +422,9 @@ private fun PresetPickerDialog(
     selectedPresetId: String?,
     onPresetSelected: (String) -> Unit,
     onCreatePreset: () -> Unit,
+    onEditPreset: (FocusPreset) -> Unit,
+    onEditPresetApps: (String) -> Unit,
+    onDeletePreset: (FocusPreset) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -377,25 +441,67 @@ private fun PresetPickerDialog(
                 LazyColumn {
                     items(presets, key = { it.id }) { preset ->
                         val isSelected = preset.id == selectedPresetId
-                        Column(
+                        var menuExpanded by remember { mutableStateOf(false) }
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onPresetSelected(preset.id) }
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                text = preset.name,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.focus_minutes_value,
-                                    preset.defaultDurationMinutes,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 8.dp),
+                            ) {
+                                Text(
+                                    text = preset.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.focus_minutes_value,
+                                        preset.defaultDurationMinutes,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Box {
+                                IconButton(onClick = { menuExpanded = true }) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.focus_preset_actions),
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuExpanded,
+                                    onDismissRequest = { menuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.focus_edit_preset)) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onEditPreset(preset)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.focus_edit_preset_apps)) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onEditPresetApps(preset.id)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.focus_delete_preset)) },
+                                        onClick = {
+                                            menuExpanded = false
+                                            onDeletePreset(preset)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -404,6 +510,97 @@ private fun PresetPickerDialog(
         confirmButton = {
             TextButton(onClick = onCreatePreset) {
                 Text(text = stringResource(R.string.focus_create_preset))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.focus_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun EditPresetDialog(
+    preset: FocusPreset,
+    onConfirm: (name: String, defaultDurationMinutes: Int) -> Unit,
+    onEditApps: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable(preset.id) { mutableStateOf(preset.name) }
+    var durationMinutes by rememberSaveable(preset.id) {
+        mutableStateOf(preset.defaultDurationMinutes.toString())
+    }
+    val trimmedName = name.trim()
+    val parsedDuration = durationMinutes.toIntOrNull()
+    val isDurationValid = parsedDuration != null &&
+        parsedDuration in FocusUiState.MIN_DURATION_MINUTES..FocusUiState.MAX_DURATION_MINUTES
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.focus_edit_preset)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.focus_preset_name_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = durationMinutes,
+                    onValueChange = { durationMinutes = it.filter(Char::isDigit) },
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.focus_default_duration_label)) },
+                    supportingText = {
+                        Text(
+                            text = stringResource(
+                                R.string.focus_duration_range_hint,
+                                FocusUiState.MIN_DURATION_MINUTES,
+                                FocusUiState.MAX_DURATION_MINUTES,
+                            ),
+                        )
+                    },
+                    isError = durationMinutes.isNotEmpty() && !isDurationValid,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(onClick = onEditApps) {
+                    Text(text = stringResource(R.string.focus_edit_preset_apps))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(trimmedName, parsedDuration ?: preset.defaultDurationMinutes) },
+                enabled = trimmedName.isNotEmpty() && isDurationValid,
+            ) {
+                Text(text = stringResource(R.string.focus_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.focus_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun DeletePresetDialog(
+    presetName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.focus_delete_preset_title)) },
+        text = { Text(text = stringResource(R.string.focus_delete_preset_message, presetName)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(text = stringResource(R.string.focus_delete))
             }
         },
         dismissButton = {

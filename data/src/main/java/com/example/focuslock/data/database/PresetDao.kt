@@ -28,6 +28,15 @@ interface PresetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPresetApps(apps: List<PresetBlockedAppEntity>)
 
+    @Query("UPDATE focus_presets SET name = :name WHERE id = :presetId")
+    suspend fun renamePreset(presetId: String, name: String)
+
+    @Query("UPDATE focus_presets SET defaultDurationMinutes = :defaultDurationMinutes WHERE id = :presetId")
+    suspend fun updatePresetDefaultDuration(presetId: String, defaultDurationMinutes: Int)
+
+    @Query("DELETE FROM focus_presets WHERE id = :presetId")
+    suspend fun deletePreset(presetId: String)
+
     @Query("DELETE FROM preset_blocked_apps WHERE presetId = :presetId")
     suspend fun deletePresetApps(presetId: String)
 

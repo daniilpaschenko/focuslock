@@ -44,6 +44,18 @@ class FocusPresetRepositoryImpl @Inject constructor(
         return presetId
     }
 
+    override suspend fun renamePreset(presetId: String, name: String) {
+        presetDao.renamePreset(presetId, name)
+    }
+
+    override suspend fun updatePresetDefaultDuration(presetId: String, defaultDurationMinutes: Int) {
+        presetDao.updatePresetDefaultDuration(presetId, defaultDurationMinutes)
+    }
+
+    override suspend fun deletePreset(presetId: String) {
+        presetDao.deletePreset(presetId)
+    }
+
     override suspend fun updatePresetApps(presetId: String, apps: List<App>) {
         presetDao.replacePresetApps(
             presetId = presetId,

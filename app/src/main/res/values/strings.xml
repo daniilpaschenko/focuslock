@@ -1,8 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FocusLock</string>
+
+    <!-- Focus screen -->
+    <string name="focus_title">Focus</string>
+    <string name="focus_duration_label">Session duration</string>
+    <string name="focus_minutes_value">%1$d min</string>
+    <string name="focus_decrease_duration">Decrease duration</string>
+    <string name="focus_increase_duration">Increase duration</string>
+    <string name="focus_start">Start</string>
+    <string name="focus_selected_preset">Preset: %1$s</string>
+    <string name="focus_no_preset_selected">No preset selected</string>
+    <string name="focus_preset_dialog_title">Choose preset</string>
+    <string name="focus_preset_dialog_empty">No presets yet</string>
+    <string name="focus_create_preset">Create preset</string>
+    <string name="focus_create_preset_dialog_title">Create preset</string>
+    <string name="focus_preset_name_label">Preset name</string>
+    <string name="focus_default_duration_label">Default duration (minutes)</string>
+    <string name="focus_duration_range_hint">%1$d-%2$d minutes</string>
+    <string name="focus_create">Create</string>
+    <string name="focus_save">Save</string>
+    <string name="focus_cancel">Cancel</string>
+    <string name="focus_preset_actions">Preset actions</string>
+    <string name="focus_edit_preset">Edit preset</string>
+    <string name="focus_edit_preset_apps">Edit apps</string>
+    <string name="focus_delete_preset">Delete</string>
+    <string name="focus_delete_preset_title">Delete preset</string>
+    <string name="focus_delete_preset_message">Delete preset "%1$s"? This cannot be undone.</string>
+    <string name="focus_delete">Delete</string>
+    <string name="focus_manual_blocking_title">Manual blocking</string>
+    <string name="focus_manual_blocking_enabled">Enabled · %1$d apps selected</string>
+    <string name="focus_manual_blocking_disabled">Disabled</string>
+    <string name="focus_manual_blocking_empty_hint">No apps selected. Manual blocking won\'t affect any apps until you choose them.</string>
+    <string name="focus_manual_blocking_edit_apps">Edit apps</string>`n    <string name="focus_manual_mode_active">Manual blocking is enabled. Timed preset sessions are unavailable while this mode is on.</string>
+
     <!-- Apps screen -->
     <string name="apps_title">Choose apps</string>
+    <string name="apps_title_preset">Preset apps</string>
+    <string name="apps_title_manual">Manual blocking</string>
     <string name="apps_search_placeholder">Search for apps</string>
     <string name="apps_search_icon_description">Search</string>
     <string name="apps_blocked_header">Blocked (%1$d)</string>
@@ -13,4 +48,14 @@
     <string name="apps_empty">No installed apps found</string>
     <string name="apps_error">Couldn\'t load apps</string>
     <string name="apps_retry">Retry</string>
+    <string name="apps_done">Done</string>
+    <string name="apps_cancel">Cancel</string>
+    <string name="focus_accessibility_title">App blocking permission</string>
+    <string name="focus_accessibility_granted">Accessibility service is enabled</string>
+    <string name="focus_accessibility_missing">Grant accessibility permission so FocusLock can block selected apps.</string>
+    <string name="focus_accessibility_open_settings">Open accessibility settings</string>
+    <string name="accessibility_service_description">FocusLock uses this service to detect when a blocked app opens and return you to FocusLock.</string>
+    <string name="blocked_app_title">App blocked</string>
+    <string name="blocked_app_message">%1$s is blocked by FocusLock</string>
+    <string name="blocked_app_return">Return to Focus</string>
 </resources>

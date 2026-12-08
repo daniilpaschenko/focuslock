@@ -3,9 +3,12 @@ package com.example.focuslock.feature.apps
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -41,15 +45,23 @@ import com.example.focuslock.ui.theme.FocuslockTheme
 @Composable
 fun AppsRoute(
     viewModel: AppsViewModel,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val title = when (viewModel.mode) {
+        AppsMode.Manual -> stringResource(R.string.apps_title_manual)
+        is AppsMode.Preset -> stringResource(R.string.apps_title_preset)
+    }
 
     AppsScreen(
         state = state,
+        title = title,
         onQueryChanged = viewModel::onQueryChanged,
         onAppSelectionChanged = viewModel::onAppSelectionChanged,
         onRetry = viewModel::onRetry,
+        onDone = { viewModel.onDone(onNavigateBack) },
+        onCancel = onNavigateBack,
         modifier = modifier,
     )
 }
@@ -58,15 +70,41 @@ fun AppsRoute(
 @Composable
 fun AppsScreen(
     state: AppsUiState,
+    title: String,
     onQueryChanged: (String) -> Unit,
     onAppSelectionChanged: (App, Boolean) -> Unit,
     onRetry: () -> Unit,
+    onDone: () -> Unit,
+    onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.apps_title)) })
+            TopAppBar(title = { Text(title) })
+        },
+        bottomBar = {
+            if (state is AppsUiState.Content) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = onCancel,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.apps_cancel))
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Button(
+                        onClick = onDone,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.apps_done))
+                    }
+                }
+            }
         },
     ) { innerPadding ->
         val contentModifier = Modifier
@@ -237,6 +275,7 @@ private fun AppsScreenPreview() {
                 allowedApps = allowed.filter { it.appName.contains(query, ignoreCase = true) },
                 searchQuery = query,
             ),
+            title = "Choose apps",
             onQueryChanged = { query = it },
             onAppSelectionChanged = { app, isBlocked ->
                 if (isBlocked) {
@@ -248,6 +287,8 @@ private fun AppsScreenPreview() {
                 }
             },
             onRetry = {},
+            onDone = {},
+            onCancel = {},
         )
     }
 }

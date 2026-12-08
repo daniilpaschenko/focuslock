@@ -7,11 +7,11 @@ import java.time.Instant
  * Repository for storing and retrieving focus sessions
  */
 interface FocusSessionRepository {
-    fun getActiveSession(): FocusSession?
+    suspend fun getActiveSession(): FocusSession?
 
-    fun getSessions(): List<FocusSession>
+    suspend fun getSessions(): List<FocusSession>
 
-    fun startSession(session: FocusSession)
+    suspend fun startSession(session: FocusSession)
 
-    fun completeSession(sessionId: String, endedAt: Instant)
+    suspend fun completeSession(sessionId: String, endedAt: Instant)
 }
